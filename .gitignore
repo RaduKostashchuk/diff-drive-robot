@@ -1,0 +1,21 @@
+# Build artifacts
+Debug/
+Release/
+build/
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+*.list
+test_runner.exe
+
+# IDE
+.settings/
+.metadata/
+*.launch
+
+# OS
+.DS_Store
+Thumbs.db
