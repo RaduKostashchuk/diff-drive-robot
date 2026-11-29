@@ -12,11 +12,24 @@
 #define SIGN_STABLE_THRESHOLD 3
 #define T_METHOD_TIMEOUT_MS 100
 
-void estimator_init(int32_t initialPosition);
-void estimator_run_m(int32_t currentPosition);
-float estimator_get_rpm_m(void);
-float estimator_get_rpm_t(void);
-void estimator_update_t(uint32_t cpu_cycles, int32_t cur_pos, uint32_t now);
-void estimator_try_reset_t_method(uint32_t now, int32_t cur_pos);
+typedef struct
+{
+	volatile float rpm_m;
+	volatile float rpm_t;
+	volatile uint32_t cycle_hist[AVG_WINDOW];
+	volatile uint8_t cycle_ind;
+	volatile uint8_t actual_avg_win_size;
+	volatile uint32_t sliding_sum;
+	volatile int32_t prev_pos;
+	volatile int8_t sign;
+	volatile int8_t sign_candidate;
+	volatile int8_t sign_stable_ind;
+	volatile uint32_t tick_absense_start;
+} estimator_t;
+
+void estimator_init(estimator_t * self, int32_t initialPosition);
+void estimator_run_m(estimator_t * self, int32_t currentPosition);
+void estimator_update_t(estimator_t * self, uint32_t cpu_cycles, int32_t cur_pos, uint32_t now);
+void estimator_try_reset_t_method(estimator_t * self, uint32_t now, int32_t cur_pos);
 
 #endif /* INC_ESTIMATOR_H */

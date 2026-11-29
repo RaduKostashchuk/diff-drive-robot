@@ -3,163 +3,119 @@
 #include <vel_controller.h>
 #include "app.h"
 
-#define MIN_CV -255
-#define MAX_CV 255
 #define I_DEADBAND 0.3f
 #define D_DEADBAND 3.0f
 #define MAX_RAW_DERIVATIVE 30 //d clamp
+#define FF_CF_1 2.64f
+#define FF_CF_2 -1.0f
+#define I_DISCHARGE 2.0f
 
-typedef uint32_t (*get_millis_from_start)(void);
-
-static const float ff_coef1 = 2.64f;
-static const float ff_coef2 = -1.0f;
-static const float i_discharge = 2.0f;
-static float target_rpm;
-static float error;
-static float p;
-static float i;
-static float d;
-static float raw_derivative;
-static float previous_rpm;
-static float current_rpm;
-static float uff;
-static float i_sum;
-static int16_t control_value;
-
-void calcI()
+void calcI(vel_controller_t * self)
 {
-	float current_i = error * DELTA_TIME_SEC;
-	float rawOutput = uff + p + (i_sum + current_i) * VEL_KI + d;
+	float current_i = self->error * DELTA_TIME_SEC;
+	float rawOutput = self->uff + self->p + (self->i_sum + current_i) * VEL_KI + self->d;
 
-	if ((rawOutput > MAX_CV && error > 0) || (rawOutput < MIN_CV && error < 0)) //anti windup
+	if ((rawOutput > MAX_PWM && self->error > 0) || (rawOutput < MIN_PWM && self->error < 0)) //anti windup
 		return;
 
-	if (fabsf(error) <= I_DEADBAND)
+	if (fabsf(self->error) <= I_DEADBAND)
 		return;
 
-	if (fabsf(target_rpm) - fabsf(current_rpm) < 0)
-		i_sum += current_i * i_discharge;
+	if (fabsf(self->target_rpm) - fabsf(self->current_rpm) < 0)
+		self->i_sum += current_i * I_DISCHARGE;
 	else
-		i_sum += current_i;
+		self->i_sum += current_i;
 
-	i = i_sum * VEL_KI;
+	self->i = self->i_sum * VEL_KI;
 }
 
-void calcD()
+void calcD(vel_controller_t * self)
 {
 	if (VEL_KD == 0)
 	{
-		d = 0;
-		previous_rpm = current_rpm;
+		self->d = 0;
+		self->previous_rpm = self->current_rpm;
 		return;
 	}
 
-	if (fabsf(error) <= D_DEADBAND)
+	if (fabsf(self->error) <= D_DEADBAND)
 	{
-		d = 0;
-		previous_rpm = current_rpm;
+		self->d = 0;
+		self->previous_rpm = self->current_rpm;
 		return;
 	}
 
-	raw_derivative = (current_rpm - previous_rpm) / DELTA_TIME_SEC;
+	self->raw_derivative = (self->current_rpm - self->previous_rpm) / DELTA_TIME_SEC;
 
 	// d clamping
-	if (raw_derivative > MAX_RAW_DERIVATIVE)
-	  raw_derivative = MAX_RAW_DERIVATIVE;
-	else if (raw_derivative < -MAX_RAW_DERIVATIVE)
-	  raw_derivative = -MAX_RAW_DERIVATIVE;
+	if (self->raw_derivative > MAX_RAW_DERIVATIVE)
+		self->raw_derivative = MAX_RAW_DERIVATIVE;
+	else if (self->raw_derivative < -MAX_RAW_DERIVATIVE)
+		self->raw_derivative = -MAX_RAW_DERIVATIVE;
 
-	d = VEL_KD * raw_derivative;
-	previous_rpm = current_rpm;
+	self->d = VEL_KD * self->raw_derivative;
+	self->previous_rpm = self->current_rpm;
 }
 
-void vel_controller_init()
+void vel_controller_init(vel_controller_t * self)
 {
-	target_rpm = 0;
-	error = 0;
-	p = 0;
-	i = 0;
-	d = 0;
-	raw_derivative = 0;
-	previous_rpm = 0;
-	current_rpm = 0;
-	uff = 0;
-	i_sum = 0;
-	control_value = 0;
+	self->target_rpm = 0;
+	self->error = 0;
+	self->p = 0;
+	self->i = 0;
+	self->d = 0;
+	self->raw_derivative = 0;
+	self->previous_rpm = 0;
+	self->current_rpm = 0;
+	self->uff = 0;
+	self->i_sum = 0;
 }
 
-void vel_controller_set_target_rpm(float target)
+int16_t vel_controller_calc_control_value(vel_controller_t * self)
 {
-	target_rpm = target;
-}
-
-void vel_controller_set_current_rpm(float current)
-{
-	current_rpm = current;
-}
-
-void vel_controller_fill_drive_state(drive_state_t *state)
-{
-	if (state == NULL)
-		return;
-
-	state->cont_vel_pwm = control_value;
-	state->cont_vel_error = error;
-	state->cont_vel_p = p;
-	state->cont_vel_i = i;
-	state->cont_vel_d = d;
-	state->cont_vel_uff = uff;
-}
-
-void vel_controller_calc_control_value()
-{
-	if (target_rpm == 0)
+	if (self->target_rpm == 0)
 	{
-		vel_controller_reset();
-		return;
+		vel_controller_reset(self);
+		return 0;
 	}
 
-	error = target_rpm - current_rpm;
-	p = error * VEL_KP;
-	uff = ff_coef1 * target_rpm + ff_coef2;
+	self->error = self->target_rpm - self->current_rpm;
+	self->p = self->error * VEL_KP;
+	self->uff = FF_CF_1 * self->target_rpm + FF_CF_2;
 
-	calcD();
-	calcI();
+	calcD(self);
+	calcI(self);
 
-	float output = uff + p + i + d;
+	float output = self->uff + self->p + self->i + self->d;
 
 	// control value clamping
-	if (output > MAX_CV)
-	  output = MAX_CV;
-	else if (output < MIN_CV)
-	  output = MIN_CV;
+	if (output > MAX_PWM)
+	  output = MAX_PWM;
+	else if (output < MIN_PWM)
+	  output = MIN_PWM;
 
 	if (!isfinite(output)) // Nan protection
-	{
-		control_value = 0;
-		return;
-	}
+		return 0;
 
 	// control value floor
-	if ((target_rpm > 0 && target_rpm <= MIN_MOTOR_RPM) || (output > 0 && output < MIN_MOTOR_PWM))
+	if ((self->target_rpm > 0 && self->target_rpm <= MIN_MOTOR_RPM) || (output > 0 && output < MIN_MOTOR_PWM))
 		output = MIN_MOTOR_PWM;
-	else if ((target_rpm < 0 && target_rpm >= -MIN_MOTOR_RPM) || (output < 0 && output > -MIN_MOTOR_PWM))
+	else if ((self->target_rpm < 0 && self->target_rpm >= -MIN_MOTOR_RPM) || (output < 0 && output > -MIN_MOTOR_PWM))
 		output = -MIN_MOTOR_PWM;
 
-	control_value = (int16_t)output;
+	return (int16_t)output;
 }
 
-void vel_controller_reset()
+void vel_controller_reset(vel_controller_t * self)
 {
-	target_rpm = 0;
-	error = 0;
-	p = 0;
-	i = 0;
-	d = 0;
-	raw_derivative = 0;
-	previous_rpm = 0;
-	uff = 0;
-	i_sum = 0;
-	control_value = 0;
-	current_rpm = 0;
+	self->target_rpm = 0;
+	self->error = 0;
+	self->p = 0;
+	self->i = 0;
+	self->d = 0;
+	self->raw_derivative = 0;
+	self->previous_rpm = 0;
+	self->uff = 0;
+	self->i_sum = 0;
+	self->current_rpm = 0;
 }

@@ -51,14 +51,24 @@ void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, M1_D1_Pin|M1_D2_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, M1_D1_Pin|M1_D2_Pin|M2_D1_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pins : M1_D1_Pin M1_D2_Pin */
-  GPIO_InitStruct.Pin = M1_D1_Pin|M1_D2_Pin;
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(M2_D2_GPIO_Port, M2_D2_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pins : M1_D1_Pin M1_D2_Pin M2_D1_Pin */
+  GPIO_InitStruct.Pin = M1_D1_Pin|M1_D2_Pin|M2_D1_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : M2_D2_Pin */
+  GPIO_InitStruct.Pin = M2_D2_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(M2_D2_GPIO_Port, &GPIO_InitStruct);
 
 }
 

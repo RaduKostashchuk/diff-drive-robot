@@ -1,36 +1,25 @@
 #include <stdint.h>
-#include "tim.h"
+#include "app.h"
 
-void motor_set_pwm(int16_t pwm);
-
-void motor_init(void)
+void motor_set_pwm(motor_t * motor)
 {
-	HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
-	motor_set_pwm(0);
+	if (motor->pwm > MAX_PWM)
+		motor->pwm = MAX_PWM;
+	else if (motor->pwm < MIN_PWM)
+		motor->pwm = MIN_PWM;
+
+	if (motor->pwm > 0)
+		motor->functions->set_dir_forward(motor->context);
+	else if (motor->pwm < 0)
+		motor->functions->set_dir_backward(motor->context);
+	else
+		motor->functions->stop(motor->context);
+
+	motor->functions->set_pwm(motor->context, motor->pwm);
 }
 
-void motor_set_pwm(int16_t pwm)
+void motor_init(motor_t * motor)
 {
-	if (pwm > 255)
-		pwm = 255;
-	else if (pwm < -255)
-		pwm = -255;
-
-	if (pwm > 0)
-	{
-		HAL_GPIO_WritePin(GPIOA, M1_D1_Pin, GPIO_PIN_RESET);
-		HAL_GPIO_WritePin(GPIOA, M1_D2_Pin, GPIO_PIN_SET);
-	}
-	else if (pwm < 0)
-	{
-		HAL_GPIO_WritePin(GPIOA, M1_D1_Pin, GPIO_PIN_SET);
-		HAL_GPIO_WritePin(GPIOA, M1_D2_Pin, GPIO_PIN_RESET);
-	}
-	else
-	{
-		HAL_GPIO_WritePin(GPIOA, M1_D1_Pin, GPIO_PIN_RESET);
-		HAL_GPIO_WritePin(GPIOA, M1_D2_Pin, GPIO_PIN_RESET);
-	}
-
-	__HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, pwm < 0 ? -pwm : pwm);
+	motor->pwm = 0;
+	motor_set_pwm(motor);
 }

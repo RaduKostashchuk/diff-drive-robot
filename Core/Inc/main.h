@@ -69,14 +69,18 @@ void Error_Handler(void);
 #define RCC_OSC_OUT_GPIO_Port GPIOF
 #define M1_D1_Pin GPIO_PIN_5
 #define M1_D1_GPIO_Port GPIOA
-#define M1_D2_Pin GPIO_PIN_7
+#define M1_D2_Pin GPIO_PIN_6
 #define M1_D2_GPIO_Port GPIOA
+#define M2_D1_Pin GPIO_PIN_7
+#define M2_D1_GPIO_Port GPIOA
 #define T_SWDIO_Pin GPIO_PIN_13
 #define T_SWDIO_GPIO_Port GPIOA
 #define T_SWCLK_Pin GPIO_PIN_14
 #define T_SWCLK_GPIO_Port GPIOA
 #define T_SWO_Pin GPIO_PIN_3
 #define T_SWO_GPIO_Port GPIOB
+#define M2_D2_Pin GPIO_PIN_6
+#define M2_D2_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 

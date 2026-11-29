@@ -29,8 +29,11 @@
 #include <string.h>
 #include <stdbool.h>
 #include "app.h"
+#include "main.h"
 #include "format.h"
 #include "stm_battery_drv.h"
+#include "stm_motor_drv.h"
+#include "stm_enc_drv.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -64,11 +67,76 @@ static const char * const uart_rearm_stuck = "UART DMA rearm stuck\n";
 static uint32_t uart_silence_start = 0;
 static uint32_t telemetry_tx_start = 0;
 static uint32_t battery_check_start = 0;
-static const battery_t battery = {
+
+static const battery_t battery =
+{
     .get_vbat_raw = stm_bat_drv_get_vbat_raw,
     .get_vdda = stm_bat_drv_get_vdda,
 };
 
+static const motor_func_t motor_functions =
+{
+	  .set_dir_forward = stm_motor_drv_set_dir_forward,
+	  .set_dir_backward = stm_motor_drv_set_dir_backward,
+	  .stop = stm_motor_drv_stop,
+	  .set_pwm = stm_motor_drv_set_pwm,
+};
+
+static const motor_drv_ctx_t motor_drv_ctx_1 =
+{
+		  .dir1_port = M1_D1_GPIO_Port,
+		  .dir2_port = M1_D2_GPIO_Port,
+		  .dir1_pin = M1_D1_Pin,
+		  .dir2_pin = M1_D2_Pin,
+		  .tim = &htim1,
+		  .tim_channel = TIM_CHANNEL_1
+};
+
+static const motor_t motor1 =
+{
+		.functions = &motor_functions,
+		.context = &motor_drv_ctx_1,
+		.desc = "Left motor"
+};
+
+static const motor_drv_ctx_t motor_drv_ctx_2 =
+{
+		  .dir1_port = M2_D1_GPIO_Port,
+		  .dir2_port = M2_D2_GPIO_Port,
+		  .dir1_pin = M2_D1_Pin,
+		  .dir2_pin = M2_D2_Pin,
+		  .tim = &htim1,
+		  .tim_channel = TIM_CHANNEL_2
+};
+
+static const motor_t motor2 =
+{
+		.functions = &motor_functions,
+		.context = &motor_drv_ctx_2,
+		.desc = "Right motor"
+};
+
+static const enc_func_t enc_functions =
+{
+		.get_position = stm_enc_drv_get_position,
+		.init = stm_enc_drv_init
+};
+
+static const enc_drv_ctx_t enc_drv_ctx_1 = { .tim = TIM2 };
+
+static const enc_t encoder1 =
+{
+		.functions = &enc_functions,
+		.context = &enc_drv_ctx_1
+};
+
+static const enc_drv_ctx_t enc_drv_ctx_2 = { .tim = TIM5 };
+
+static const enc_t encoder2 =
+{
+		.functions = &enc_functions,
+		.context = &enc_drv_ctx_2
+};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -119,7 +187,15 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 		if (__HAL_TIM_GET_FLAG(htim, TIM_FLAG_TRIGGER) == SET)
 			__HAL_TIM_CLEAR_FLAG(htim, TIM_FLAG_TRIGGER);
 		else
-			app_try_reset_t_method(HAL_GetTick());
+			app_try_reset_t_method(MOTOR_LEFT, HAL_GetTick());
+	}
+
+	if (htim->Instance == TIM4)
+	{
+		if (__HAL_TIM_GET_FLAG(htim, TIM_FLAG_TRIGGER) == SET)
+			__HAL_TIM_CLEAR_FLAG(htim, TIM_FLAG_TRIGGER);
+		else
+			app_try_reset_t_method(MOTOR_RIGHT, HAL_GetTick());
 	}
 }
 
@@ -127,7 +203,12 @@ void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
 {
 	if (htim->Instance == TIM3)
 	{
-		app_run_t_method(htim->Instance->CCR1, HAL_GetTick());
+		app_run_t_method(MOTOR_LEFT, htim->Instance->CCR1, HAL_GetTick());
+	}
+
+	if (htim->Instance == TIM4)
+	{
+		app_run_t_method(MOTOR_RIGHT, htim->Instance->CCR1, HAL_GetTick());
 	}
 }
 
@@ -168,24 +249,33 @@ int main(void)
   MX_TIM1_Init();
   MX_TIM3_Init();
   MX_ADC1_Init();
+  MX_TIM4_Init();
+  MX_TIM5_Init();
   /* USER CODE BEGIN 2 */
   init_debugmcu();
-
-  app_init();
 
   HAL_UARTEx_ReceiveToIdle_DMA(&hlpuart1, dma_buf, RX_BUF_SIZE);
 
   HAL_TIM_Base_Start_IT(&htim6); // PID timer
 
-  HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_1); // input capture
+  HAL_TIM_Encoder_Start(&htim2, TIM_CHANNEL_ALL); // encoder 1
+  HAL_TIM_Encoder_Start(&htim5, TIM_CHANNEL_ALL); // encoder 2
 
-  HAL_TIM_Base_Start_IT(&htim3); // period elapsed
+  HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1); // motor 1
+  HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2); // motor 2
+
+  HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_1); // input capture encoder 1
+  HAL_TIM_IC_Start_IT(&htim4, TIM_CHANNEL_1); // input capture encoder 2
+
+  HAL_TIM_Base_Start_IT(&htim3); // period elapsed encoder 1
+  HAL_TIM_Base_Start_IT(&htim4); // period elapsed encoder 2
 
   HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
 
   stm_bat_drv_init(&hadc1, ADC_CHANNEL_VREFINT, ADC_CHANNEL_7);
 
-  app_init();
+  app_init(&motor1, &motor2, &encoder1, &encoder2);
+
 
   /* USER CODE END 2 */
 

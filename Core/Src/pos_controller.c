@@ -3,46 +3,30 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-static int32_t target_pos = 0;
-static int32_t pos_error = 0;
-static float p = 0;
-
-void pos_controller_reset(int32_t current_pos)
+void pos_controller_init(pos_controller_t * self)
 {
-	pos_error = 0;
-	p = 0;
-	target_pos = current_pos;
+	self->error = 0;
+	self->target_pos = self->current_pos;
 }
 
-void pos_controller_set_target_pos(int32_t pos)
+float pos_controller_calc_control_value(pos_controller_t * self)
 {
-	target_pos = pos;
-}
+	self->error = self->target_pos - self->current_pos;
+	float rpm = 0.0f;
+	if (labs(self->error) <= POS_DEADBAND)
+		return rpm;
 
-void pos_controller_calc_control_value(int32_t current_pos)
-{
-	pos_error = target_pos - current_pos;
-	if (labs(pos_error) <= POS_DEADBAND)
-	{
-		p = 0;
-		return;
-	}
+	rpm = POS_KP * (float)self->error;
 
-	p = POS_KP * (float)pos_error;
+	if (rpm > POS_CONTROL_MAX_RPM)
+		rpm = POS_CONTROL_MAX_RPM;
+	else if (rpm < POS_CONTROL_MIN_RPM)
+		rpm = POS_CONTROL_MIN_RPM;
 
-	if (p > POS_CONTROL_MAX_RPM)
-		p = POS_CONTROL_MAX_RPM;
-	else if (p < POS_CONTROL_MIN_RPM)
-		p = POS_CONTROL_MIN_RPM;
+	if (rpm > 0 && rpm < MIN_MOTOR_RPM)
+		rpm = MIN_MOTOR_RPM;
+	else if (rpm < 0 && rpm > -MIN_MOTOR_RPM)
+		rpm = -MIN_MOTOR_RPM;
 
-	if (p > 0 && p < MIN_MOTOR_RPM)
-		p = MIN_MOTOR_RPM;
-	else if (p < 0 && p > -MIN_MOTOR_RPM)
-		p = -MIN_MOTOR_RPM;
-}
-
-void pos_controller_fill_drive_state(drive_state_t * state)
-{
-	state->cont_pos_error = pos_error;
-	state->target_rpm = p;
+	return rpm;
 }

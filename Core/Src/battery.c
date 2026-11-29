@@ -7,10 +7,10 @@
 
 static float filtered_voltage = 0.0f;
 
-float battery_calc_v(const battery_t *b)
+float battery_calc_v(const battery_t *battery)
 {
-	float vdda = b->get_vdda();
-	float v_bat = b->get_vbat_raw();
+	float vdda = battery->get_vdda();
+	float v_bat = battery->get_vbat_raw();
 	float current_voltage = VOLTAGE_DIVIDER_CF * vdda * v_bat / 4095.0f;
 	filtered_voltage = current_voltage * LPF_ALPHA + (1 - LPF_ALPHA) * filtered_voltage;
 	return filtered_voltage;

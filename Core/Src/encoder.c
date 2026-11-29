@@ -1,13 +1,12 @@
 #include <stdint.h>
-#include "tim.h"
+#include "encoder.h"
 
-void encoder_init(void)
+void encoder_init(enc_t * encoder)
 {
-	HAL_TIM_Encoder_Start(&htim2, TIM_CHANNEL_ALL);
-	TIM2->CNT = 0;
+	encoder->functions->init(encoder->context);
 }
 
-int32_t encoder_get_position(void)
+int32_t encoder_get_position(enc_t * encoder)
 {
-	return (int32_t)TIM2->CNT;
+	return encoder->functions->get_position(encoder->context);
 }

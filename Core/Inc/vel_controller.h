@@ -1,19 +1,29 @@
-#ifndef INC_CONTROLLER_H
-#define INC_CONTROLLER_H
+#ifndef VEL_CONTROLLER_H
+#define VEL_CONTROLLER_H
 
 #include <stdint.h>
-#include "app.h"
 
 #define VEL_KP 0.25f
 #define VEL_KI 16.0f
 #define VEL_KD 0.0f
 #define MIN_MOTOR_PWM 30
 
-void vel_controller_init(void);
-void vel_controller_set_target_rpm(float target);
-void vel_controller_set_current_rpm(float current);
-void vel_controller_calc_control_value(void);
-void vel_controller_fill_drive_state(drive_state_t * state);
-void vel_controller_reset(void);
+typedef struct
+{
+	float target_rpm;
+	float error;
+	float p;
+	float i;
+	float d;
+	float raw_derivative;
+	float previous_rpm;
+	float current_rpm;
+	float uff;
+	float i_sum;
+} vel_controller_t;
 
-#endif /* INC_CONTROLLER_H */
+void vel_controller_init(vel_controller_t * self);
+int16_t vel_controller_calc_control_value(vel_controller_t * self);
+void vel_controller_reset(vel_controller_t * self);
+
+#endif /* VEL_CONTROLLER_H */
