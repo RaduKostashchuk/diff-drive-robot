@@ -67,6 +67,7 @@ static const char * const uart_rearm_stuck = "UART DMA rearm stuck\n";
 static uint32_t uart_silence_start = 0;
 static uint32_t telemetry_tx_start = 0;
 static uint32_t battery_check_start = 0;
+static bool calc_odometry = false;
 
 static const battery_t battery =
 {
@@ -180,6 +181,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 	if (htim->Instance == TIM6)
 	{
 		app_do_control_action();
+		calc_odometry = true;
 	}
 
 	if (htim->Instance == TIM3)
@@ -316,6 +318,9 @@ int main(void)
 		app_calc_v_bat(&battery);
 		battery_check_start = now;
 	}
+
+	if (calc_odometry)
+		app_calc_odometry();
 
 	if (need_rearm)
 		rearm_uart_dma_rx();

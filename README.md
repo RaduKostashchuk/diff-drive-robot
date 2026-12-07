@@ -36,3 +36,24 @@ Diff-drive robot. In development. Built on top of stm32-motor-controller [stm32-
 - TIM3: PSC 99, ARR 65535 - slave reset mode with input capture at ch1. Slave timer for t-method speed estimation drive 1.
 - TIM4: PSC 99, ARR 65535 - slave reset mode with input capture at ch1. Slave timer for t-method speed estimation drive 2.
 - TIM6: PSC: 1699, ARR: 4999 - hardware timer for PID controller execution
+
+---
+
+## 3. Testing
+
+Unit tests for host execution (Unity): **140**.
+
+| Module | Tests | Coverage |
+|---|---|---|
+| format | 46 | INT32_MIN, float rounding, NULL guards, buffer overflow |
+| parser | 42 | Valid/invalid commands, long tokens, edge whitespace |
+| reader | 11 | FSM, ring buffer, multi-command, discard, CR/LF |
+| estimator m-method + t-method | 20 | Bidirectional, glitch rejection, boundary, recovery |
+| velocity controller | 13 | P/I/D, anti-windup (both directions), deadband, saturation |
+| position controller | 8 | P, deadband |
+
+Run: `cd test && make test`
+
+## 4. Limitations
+
+Deadband (MIN_WHEEL_RPM) exists due to static friction. If wheel target rpm falls below, it get clamped to 0, so trajectory doesnt stay the same - robot starts spin over one stale wheel. It is reasonable trade-off, because teleop smoothness more significant then trajectory correctness at low speed.

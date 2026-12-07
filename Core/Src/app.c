@@ -10,11 +10,17 @@
 #include "vel_controller.h"
 #include "pos_controller.h"
 #include "capture_diag.h"
+#include "robot_config.h"
+#include "kinematic.h"
 #include <cmsis_gcc.h>
 
 #define READER_CMD_TOO_LONG "READER ERROR: COMMAND TOO LONG\n"
 #define READER_RING_OVERFLOW "READER ERROR: COMMAND RING OVERFLOW\n"
 #define SUCCESS "OK\n"
+#define SUCCESS_CLAMPED "OK CLAMPED\n"
+#define SUCCESS_DEADBAND "OK DEADBAND\n"
+#define SUCCESS_CLAMPED_DEADBAND "OK CLAMPED DEADBAND\n"
+#define INVALID_DRIVE "ERROR USAGE DRIVE <robot linear speed> <robot angular speed>\n"
 #define INVALID_PWM "ERROR USAGE PWM <motor_number> <pwm>\n"
 #define INVALID_VEL "ERROR USAGE VEL <motor_number> <velocity_rpm>\n"
 #define INVALID_POS "ERROR USAGE POS <motor_number> <position>\n"
@@ -59,23 +65,53 @@ static uint16_t write_reply(char *reply_buf, const char * reply)
 	return (uint16_t)(try_add_str_field(reply_buf, APP_REPLY_BUF_SIZE, reply, &reply_pos, NULL) ? reply_pos : 0);
 }
 
+static uint16_t execute_drive_cmd(command_t *command, char *reply_buf)
+{
+	set_app_mode(APP_MODE_VELOCITY);
+
+	kinematic_t kinematic;
+	kinematic_calc_inverse(command->r_line_speed, command->r_ang_speed, &kinematic);
+	state.vel_controllers[MOTOR_LEFT].target_rpm = kinematic.left_wheel_rpm;
+	state.vel_controllers[MOTOR_RIGHT].target_rpm = kinematic.right_wheel_rpm;
+
+	uint16_t reply_len = 0;
+	switch (kinematic.status)
+	{
+		case OK:
+			reply_len =  write_reply(reply_buf, SUCCESS);
+			break;
+
+		case CLAMPED:
+			reply_len =  write_reply(reply_buf, SUCCESS_CLAMPED);
+			break;
+
+		case DEADBAND:
+			reply_len =  write_reply(reply_buf, SUCCESS_DEADBAND);
+			break;
+
+		case CLAMPED_DEADBAND:
+			reply_len =  write_reply(reply_buf, SUCCESS_CLAMPED_DEADBAND);
+	}
+	return reply_len;
+}
+
 static uint16_t execute_pwm_cmd(command_t *command, char *reply_buf)
 {
-	bool invalidParams = (command->motor_number != MOTOR_RIGHT_PROTO_ID && command->motor_number != MOTOR_LEFT_PROTO_ID)
-			|| command->pwm > MAX_PWM || command->pwm < MIN_PWM;
+	bool invalidParams = (command->m_number != MOTOR_RIGHT_PROTO_ID && command->m_number != MOTOR_LEFT_PROTO_ID)
+			|| command->m_pwm > MAX_PWM || command->m_pwm < MIN_PWM;
 
 	if (invalidParams)
 		return write_reply(reply_buf, INVALID_PWM);
 
 	set_app_mode(APP_MODE_MANUAL);
-	if (command->motor_number == MOTOR_LEFT_PROTO_ID)
+	if (command->m_number == MOTOR_LEFT_PROTO_ID)
 	{
-		state.motors[MOTOR_LEFT].pwm = (int16_t)command->pwm;
+		state.motors[MOTOR_LEFT].pwm = (int16_t)command->m_pwm;
 		motor_set_pwm(&state.motors[MOTOR_LEFT]);
 	}
 	else
 	{
-		state.motors[MOTOR_RIGHT].pwm = (int16_t)command->pwm;
+		state.motors[MOTOR_RIGHT].pwm = (int16_t)command->m_pwm;
 		motor_set_pwm(&state.motors[MOTOR_RIGHT]);
 	}
 
@@ -84,33 +120,33 @@ static uint16_t execute_pwm_cmd(command_t *command, char *reply_buf)
 
 static uint16_t execute_vel_cmd(command_t *command, char *reply_buf)
 {
-	bool invalidParams = (command->motor_number != MOTOR_RIGHT_PROTO_ID && command->motor_number != MOTOR_LEFT_PROTO_ID)
-					|| command->velocity > MAX_RPM || command->velocity < MIN_RPM;
+	bool invalidParams = (command->m_number != MOTOR_RIGHT_PROTO_ID && command->m_number != MOTOR_LEFT_PROTO_ID)
+					|| command->m_velocity > MAX_RPM || command->m_velocity < MIN_RPM;
 
 	if (invalidParams)
 		return write_reply(reply_buf, INVALID_VEL);
 
 	set_app_mode(APP_MODE_VELOCITY);
-	if (command->motor_number == MOTOR_LEFT_PROTO_ID)
-		state.vel_controllers[MOTOR_LEFT].target_rpm = (float)(command->velocity);
+	if (command->m_number == MOTOR_LEFT_PROTO_ID)
+		state.vel_controllers[MOTOR_LEFT].target_rpm = (float)(command->m_velocity);
 	else
-		state.vel_controllers[MOTOR_RIGHT].target_rpm = (float)(command->velocity);
+		state.vel_controllers[MOTOR_RIGHT].target_rpm = (float)(command->m_velocity);
 
 	return write_reply(reply_buf, SUCCESS);
 }
 
 static uint16_t execute_pos_cmd(command_t *command, char *reply_buf)
 {
-	bool invalidParams = command->motor_number != MOTOR_RIGHT_PROTO_ID && command->motor_number != MOTOR_LEFT_PROTO_ID;
+	bool invalidParams = command->m_number != MOTOR_RIGHT_PROTO_ID && command->m_number != MOTOR_LEFT_PROTO_ID;
 
 	if (invalidParams)
 		return write_reply(reply_buf, INVALID_POS);
 
 	set_app_mode(APP_MODE_POSITION);
-	if (command->motor_number == MOTOR_LEFT_PROTO_ID)
-		state.pos_controllers[MOTOR_LEFT].target_pos = command->position;
-	else if (command->motor_number == MOTOR_RIGHT_PROTO_ID)
-		state.pos_controllers[MOTOR_RIGHT].target_pos = command->position;
+	if (command->m_number == MOTOR_LEFT_PROTO_ID)
+		state.pos_controllers[MOTOR_LEFT].target_pos = command->m_position;
+	else if (command->m_number == MOTOR_RIGHT_PROTO_ID)
+		state.pos_controllers[MOTOR_RIGHT].target_pos = command->m_position;
 
 	return write_reply(reply_buf, SUCCESS);
 }
@@ -124,7 +160,7 @@ static void stop_motor(motor_id_t motor_id)
 
 static uint16_t execute_stop_cmd(command_t *command, char *reply_buf)
 {
-	switch (command->motor_number)
+	switch (command->m_number)
 	{
 		case MOTOR_BOTH_PROTO_ID:
 			stop_motor(MOTOR_LEFT);
@@ -194,8 +230,12 @@ static uint16_t app_execute_command(command_t *command, char *reply_buf)
 	uint16_t size = 0;
 	switch (command->type)
 	{
-		case COMMAND_STATUS:
-			size = app_get_status(reply_buf);
+		case COMMAND_DRIVE:
+			size = execute_drive_cmd(command, reply_buf);
+			break;
+
+		case COMMAND_INVALID_DRIVE:
+			size = write_reply(reply_buf, INVALID_DRIVE);
 			break;
 
 		case COMMAND_PWM:
@@ -228,6 +268,10 @@ static uint16_t app_execute_command(command_t *command, char *reply_buf)
 
 		case COMMAND_INVALID_STOP:
 			size = write_reply(reply_buf, INVALID_STOP);
+			break;
+
+		case COMMAND_STATUS:
+			size = app_get_status(reply_buf);
 			break;
 
 		case COMMAND_INVALID_STATUS:
@@ -376,5 +420,10 @@ void app_do_silence_action()
 void app_calc_v_bat(const battery_t *b)
 {
 	state.bat_voltage = battery_calc_v(b);
+}
+
+void app_calc_odometry()
+{
+
 }
 

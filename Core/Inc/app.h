@@ -45,11 +45,13 @@ typedef enum
 
 typedef enum
 {
+	COMMAND_DRIVE,
     COMMAND_PWM,
 	COMMAND_VEL,
 	COMMAND_POS,
     COMMAND_STOP,
     COMMAND_STATUS,
+	COMMAND_INVALID_DRIVE,
     COMMAND_INVALID_PWM,
 	COMMAND_INVALID_VEL,
 	COMMAND_INVALID_POS,
@@ -62,10 +64,12 @@ typedef enum
 typedef struct
 {
 	command_type_t type;
-	int32_t motor_number;
-	int32_t pwm;
-	int32_t velocity;
-	int32_t position;
+	int32_t m_number;
+	int32_t m_pwm;
+	int32_t m_velocity;
+	int32_t m_position;
+	float r_line_speed;
+	float r_ang_speed;
 } command_t;
 
 typedef enum
@@ -95,6 +99,7 @@ void app_run_t_method(motor_id_t motor_id, uint32_t cpu_cycles, uint32_t now);
 void app_reader_reset(void);
 void app_try_reset_t_method(motor_id_t motor_id, uint32_t now);
 void app_calc_v_bat(const battery_t *b);
+void app_calc_odometry(void);
 
 
 #ifdef __cplusplus

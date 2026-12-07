@@ -1,9 +1,12 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include <math.h>
 #include "app.h"
 #include <errno.h>
 #define MAX_CMD_PARTS 3
+#define DRIVE_CMD "DRIVE"
+#define DRIVE_CMD_LEN (sizeof(DRIVE_CMD) - 1)
 #define PWM_CMD "PWM"
 #define PWM_CMD_LEN (sizeof(PWM_CMD) - 1)
 #define VEL_CMD "VEL"
@@ -22,12 +25,15 @@ typedef struct
 } Token;
 
 static void tokenize(Token * tokens, size_t * tokenCount, const char *raw_cmd);
+static void parse_drive_cmd(Token * tokens, size_t tokenCount, command_t * command);
 static void parse_pwm_cmd(Token * tokens, size_t tokenCount, command_t * command);
 static void parse_vel_cmd(Token * tokens, size_t tokenCount, command_t * command);
 static void parse_pos_cmd(Token * tokens, size_t tokenCount, command_t * command);
 static void parse_stop_cmd(Token * tokens, size_t tokenCount, command_t * command);
-static bool try_get_second_third_args(uint8_t cmd_len, Token * tokens, size_t tokenCount, int32_t * second, int32_t * third);
+static bool try_get_second_third_int_args(uint8_t cmd_len, Token * tokens, size_t tokenCount, int32_t * second, int32_t * third);
+static bool try_get_second_third_float_args(uint8_t cmd_len, Token * tokens, size_t token_count, float * second, float * third);
 static bool try_get_int32(const char *arg, int32_t *number);
+static bool try_get_float(const char *arg, float *number);
 
 command_t parse(const char *raw_cmd)
 {
@@ -37,12 +43,16 @@ command_t parse(const char *raw_cmd)
 
   command_t command = {
 		.type = COMMAND_UNKNOWN,
-		.motor_number = 0,
-		.pwm = 0,
-		.velocity = 0,
-		.position = 0
+		.m_number = 0,
+		.m_pwm = 0,
+		.m_velocity = 0,
+		.m_position = 0,
+		.r_line_speed = 0.0f,
+		.r_ang_speed = 0.0f,
   };
 
+  if (strcmp((const char *)tokens[0].content, DRIVE_CMD) == 0)
+	parse_drive_cmd(tokens, token_count, &command);
   if (strcmp((const char *)tokens[0].content, PWM_CMD) == 0)
 	parse_pwm_cmd(tokens, token_count, &command);
   else if (strcmp((const char *)tokens[0].content, VEL_CMD) == 0)
@@ -97,18 +107,32 @@ static void tokenize(Token * tokens, size_t * token_count, const char *raw_cmd)
 		(*tokens).content[i] = '\0';
 }
 
+static void parse_drive_cmd(Token * tokens, size_t token_count, command_t * command)
+{
+	command->type = COMMAND_INVALID_DRIVE;
+
+	float line_speed = 0;
+	float ang_speed = 0;
+	if (!try_get_second_third_float_args(DRIVE_CMD_LEN, tokens, token_count, &line_speed, &ang_speed))
+		return;
+
+	command->r_line_speed = line_speed;
+	command->r_ang_speed = ang_speed;
+	command->type = COMMAND_DRIVE;
+}
+
 static void parse_pwm_cmd(Token * tokens, size_t token_count, command_t * command)
 {
 	command->type = COMMAND_INVALID_PWM;
 
 	int32_t motor_number = 0;
 	int32_t pwm = 0;
-	if (!try_get_second_third_args(PWM_CMD_LEN, tokens, token_count, &motor_number, &pwm))
+	if (!try_get_second_third_int_args(PWM_CMD_LEN, tokens, token_count, &motor_number, &pwm))
 		return;
 
-	command->motor_number = motor_number;
+	command->m_number = motor_number;
 	command->type = COMMAND_PWM;
-	command->pwm = pwm;
+	command->m_pwm = pwm;
 }
 
 static void parse_vel_cmd(Token * tokens, size_t token_count, command_t * command)
@@ -117,12 +141,12 @@ static void parse_vel_cmd(Token * tokens, size_t token_count, command_t * comman
 
 	int32_t motor_number = 0;
 	int32_t velocity = 0;
-	if (!try_get_second_third_args(VEL_CMD_LEN, tokens, token_count, &motor_number, &velocity))
+	if (!try_get_second_third_int_args(VEL_CMD_LEN, tokens, token_count, &motor_number, &velocity))
 		return;
 
-	command->motor_number = motor_number;
+	command->m_number = motor_number;
 	command->type = COMMAND_VEL;
-	command->velocity = velocity;
+	command->m_velocity = velocity;
 }
 
 static void parse_pos_cmd(Token * tokens, size_t token_count, command_t * command)
@@ -131,12 +155,12 @@ static void parse_pos_cmd(Token * tokens, size_t token_count, command_t * comman
 
 	int32_t motor_number = 0;
 	int32_t position = 0;
-	if (!try_get_second_third_args(POS_CMD_LEN, tokens, token_count, &motor_number, &position))
+	if (!try_get_second_third_int_args(POS_CMD_LEN, tokens, token_count, &motor_number, &position))
 		return;
 
-	command->motor_number = motor_number;
+	command->m_number = motor_number;
 	command->type = COMMAND_POS;
-	command->position = position;
+	command->m_position = position;
 }
 
 static void parse_stop_cmd(Token * tokens, size_t token_count, command_t * command)
@@ -154,21 +178,19 @@ static void parse_stop_cmd(Token * tokens, size_t token_count, command_t * comma
   else if (try_get_int32((*secondArg).content, &motor_number) && motor_number > 0)
   {
 	command->type = COMMAND_STOP;
-	command->motor_number = (uint8_t)motor_number;
+	command->m_number = (uint8_t)motor_number;
   }
 }
 
-static bool try_get_second_third_args(uint8_t cmd_len, Token * tokens, size_t token_count, int32_t * second, int32_t * third)
+static bool try_get_second_third_int_args(uint8_t cmd_len, Token * tokens, size_t token_count, int32_t * second, int32_t * third)
 {
 	if (token_count != 3 || (*tokens).length != cmd_len || (*(tokens + 2)).length == 0)
 		return false;
 
-	char * secondArg = (*(tokens + 1)).content;
-	if (!try_get_int32(secondArg, second))
+	if (!try_get_int32(tokens[1].content, second))
 		return false;
 
-	char * thirdArg = (*(tokens + 2)).content;
-	return try_get_int32(thirdArg, third);
+	return try_get_int32(tokens[2].content, third);
 }
 
 static bool try_get_int32(const char *arg, int32_t *number)
@@ -189,6 +211,39 @@ static bool try_get_int32(const char *arg, int32_t *number)
 
 	if (value < INT32_MIN || value > INT32_MAX)
 		return false;
+
+	*number = (int32_t)value;
+	return true;
+}
+
+static bool try_get_second_third_float_args(uint8_t cmd_len, Token * tokens, size_t token_count, float * second, float * third)
+{
+	if (token_count != 3 || (*tokens).length != cmd_len || (*(tokens + 2)).length == 0)
+		return false;
+
+	if (!try_get_float(tokens[1].content, second))
+		return false;
+
+	return try_get_float(tokens[2].content, third);
+}
+
+static bool try_get_float(const char *arg, float *number)
+{
+	if (arg == NULL || number == NULL)
+		return false;
+
+	char *end;
+	errno = 0;
+
+	float value = strtof(arg, &end);
+
+	if (end == arg || *end != '\0') // no numbers or trailing garbage
+		return false;
+
+    if (!isfinite(value)) // NaN or ±inf
+    {
+        return false;
+    }
 
 	*number = (int32_t)value;
 	return true;

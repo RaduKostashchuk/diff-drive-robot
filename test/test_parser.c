@@ -59,21 +59,21 @@ TEST(Parser, test_pwm_positive)
 {
 	char *input = "PWM 1 50";
 	command_t parsed = parse(input);
-	TEST_ASSERT_TRUE(parsed.pwm == 50);
+	TEST_ASSERT_TRUE(parsed.m_pwm == 50);
 }
 
 TEST(Parser, test_pwm_negative)
 {
 	char *input = "PWM 1 -50";
 	command_t parsed = parse(input);
-	TEST_ASSERT_TRUE(parsed.pwm == -50);
+	TEST_ASSERT_TRUE(parsed.m_pwm == -50);
 }
 
 TEST(Parser, test_pwm_zero)
 {
 	char *input = "PWM 1 0";
 	command_t parsed = parse(input);
-	TEST_ASSERT_TRUE(parsed.pwm == 0);
+	TEST_ASSERT_TRUE(parsed.m_pwm == 0);
 }
 
 TEST(Parser, test_pwm_trailing_garbage)
@@ -97,13 +97,74 @@ TEST(Parser, test_pwm_num_garbage)
 	TEST_ASSERT_TRUE(parsed.type == COMMAND_INVALID_PWM);
 }
 
+// parse_drive_cmd
+
+TEST(Parser, test_drive_no_args)
+{
+	char *input = "DRIVE";
+	command_t parsed = parse(input);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_INVALID_DRIVE);
+}
+
+TEST(Parser, test_drive_one_arg)
+{
+	char *input = "DRIVE 12.4";
+	command_t parsed = parse(input);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_INVALID_DRIVE);
+}
+
+TEST(Parser, test_drive_too_many_args)
+{
+	char *input = "DRIVE 1 2 3";
+	command_t parsed = parse(input);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_INVALID_DRIVE);
+}
+
+TEST(Parser, test_drive_valid_positive_args)
+{
+	char *input = "DRIVE 10.23 0.34";
+	command_t parsed = parse(input);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_DRIVE);
+	TEST_ASSERT_EQUAL(10.23f, parsed.r_line_speed);
+	TEST_ASSERT_EQUAL(0.34f, parsed.r_ang_speed);
+}
+
+TEST(Parser, test_drive_valid_negative_args)
+{
+	char *input = "DRIVE -10.23 -0.34";
+	command_t parsed = parse(input);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_DRIVE);
+	TEST_ASSERT_EQUAL(-10.23f, parsed.r_line_speed);
+	TEST_ASSERT_EQUAL(-0.34f, parsed.r_ang_speed);
+}
+
+TEST(Parser, test_drive_invalid_line_speed)
+{
+	char *input = "DRIVE 10a.23 -0.34";
+	command_t parsed = parse(input);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_INVALID_DRIVE);
+}
+
+TEST(Parser, test_drive_invalid_ang_speed)
+{
+	char *input = "DRIVE 10.23 -0q.34";
+	command_t parsed = parse(input);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_INVALID_DRIVE);
+}
+
+TEST(Parser, test_drive_invalid_both_speeds)
+{
+	char *input = "DRIVE 10.-23 -0q.34";
+	command_t parsed = parse(input);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_INVALID_DRIVE);
+}
 // parse_pwm_cmd
 
 TEST(Parser, test_pwm_valid)
 {
 	char *input = "PWM 1 50";
 	command_t parsed = parse(input);
-	TEST_ASSERT_TRUE(parsed.type == COMMAND_PWM && parsed.motor_number == 1 && parsed.pwm == 50);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_PWM && parsed.m_number == 1 && parsed.m_pwm == 50);
 }
 
 TEST(Parser, test_pwm_no_args)
@@ -124,7 +185,7 @@ TEST(Parser, test_pwm_any_number)
 {
 	char *input = "PWM 99 99";
 	command_t parsed = parse(input);
-	TEST_ASSERT_TRUE(parsed.type == COMMAND_PWM && parsed.motor_number == 99 && parsed.pwm == 99);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_PWM && parsed.m_number == 99 && parsed.m_pwm == 99);
 }
 
 // parse_vel_cmd
@@ -133,7 +194,7 @@ TEST(Parser, test_vel_valid)
 {
 	char *input = "VEL 1 50";
 	command_t parsed = parse(input);
-	TEST_ASSERT_TRUE(parsed.type == COMMAND_VEL && parsed.motor_number == 1 && parsed.velocity == 50);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_VEL && parsed.m_number == 1 && parsed.m_velocity == 50);
 }
 
 TEST(Parser, test_vel_no_args)
@@ -154,7 +215,7 @@ TEST(Parser, test_vel_any_number)
 {
 	char *input = "VEL 99 99";
 	command_t parsed = parse(input);
-	TEST_ASSERT_TRUE(parsed.type == COMMAND_VEL && parsed.motor_number == 99 && parsed.velocity == 99);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_VEL && parsed.m_number == 99 && parsed.m_velocity == 99);
 }
 
 // parse_pos_cmd
@@ -163,7 +224,7 @@ TEST(Parser, test_pos_valid)
 {
 	char *input = "POS 1 50";
 	command_t parsed = parse(input);
-	TEST_ASSERT_TRUE(parsed.type == COMMAND_POS && parsed.motor_number == 1 && parsed.position == 50);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_POS && parsed.m_number == 1 && parsed.m_position == 50);
 }
 
 TEST(Parser, test_pos_no_args)
@@ -184,7 +245,7 @@ TEST(Parser, test_pos_any_number)
 {
 	char *input = "POS 99 99";
 	command_t parsed = parse(input);
-	TEST_ASSERT_TRUE(parsed.type == COMMAND_POS && parsed.motor_number == 99 && parsed.position == 99);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_POS && parsed.m_number == 99 && parsed.m_position == 99);
 }
 
 // parse_stop_cmd
@@ -200,7 +261,7 @@ TEST(Parser, test_stop_with_number)
 {
 	char *input = "STOP 111";
 	command_t parsed = parse(input);
-	TEST_ASSERT_TRUE(parsed.type == COMMAND_STOP && parsed.motor_number == 111);
+	TEST_ASSERT_TRUE(parsed.type == COMMAND_STOP && parsed.m_number == 111);
 }
 
 TEST(Parser, test_stop_invalid_number)
@@ -251,8 +312,8 @@ TEST(Parser, test_pwm_max_target)
 	char *input = "PWM 1 255";
 	command_t parsed = parse(input);
     TEST_ASSERT_EQUAL(COMMAND_PWM, parsed.type);
-    TEST_ASSERT_EQUAL(1, parsed.motor_number);
-    TEST_ASSERT_EQUAL(255, parsed.pwm);
+    TEST_ASSERT_EQUAL(1, parsed.m_number);
+    TEST_ASSERT_EQUAL(255, parsed.m_pwm);
 }
 
 TEST(Parser, test_pwm_max_negative)
@@ -260,7 +321,7 @@ TEST(Parser, test_pwm_max_negative)
 	char *input = "PWM 1 -255";
 	command_t parsed = parse(input);
     TEST_ASSERT_EQUAL(COMMAND_PWM, parsed.type);
-    TEST_ASSERT_EQUAL(-255, parsed.pwm);
+    TEST_ASSERT_EQUAL(-255, parsed.m_pwm);
 }
 
 TEST_GROUP_RUNNER(Parser)
@@ -280,6 +341,16 @@ TEST_GROUP_RUNNER(Parser)
 	RUN_TEST_CASE(Parser, test_pwm_trailing_garbage);
 	RUN_TEST_CASE(Parser, test_pwm_leading_garbage);
 	RUN_TEST_CASE(Parser, test_pwm_num_garbage);
+
+	// parse_drive_cmd
+	RUN_TEST_CASE(Parser, test_drive_no_args);
+	RUN_TEST_CASE(Parser, test_drive_one_arg);
+	RUN_TEST_CASE(Parser, test_drive_too_many_args);
+	RUN_TEST_CASE(Parser, test_drive_valid_positive_args);
+	RUN_TEST_CASE(Parser, test_drive_valid_negative_args);
+	RUN_TEST_CASE(Parser, test_drive_invalid_line_speed);
+	RUN_TEST_CASE(Parser, test_drive_invalid_ang_speed);
+	RUN_TEST_CASE(Parser, test_drive_invalid_both_speeds);
 
 	// parse_pwm_cmd
 	RUN_TEST_CASE(Parser, test_pwm_valid);
