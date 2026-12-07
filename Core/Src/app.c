@@ -69,7 +69,7 @@ static uint16_t execute_drive_cmd(command_t *command, char *reply_buf)
 {
 	set_app_mode(APP_MODE_VELOCITY);
 
-	kinematic_t kinematic;
+	kinematic_inv_t kinematic;
 	kinematic_calc_inverse(command->r_line_speed, command->r_ang_speed, &kinematic);
 	state.vel_controllers[MOTOR_LEFT].target_rpm = kinematic.left_wheel_rpm;
 	state.vel_controllers[MOTOR_RIGHT].target_rpm = kinematic.right_wheel_rpm;

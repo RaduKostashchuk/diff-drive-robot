@@ -320,7 +320,10 @@ int main(void)
 	}
 
 	if (calc_odometry)
+	{
+		calc_odometry = false;
 		app_calc_odometry();
+	}
 
 	if (need_rearm)
 		rearm_uart_dma_rx();
