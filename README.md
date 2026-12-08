@@ -41,7 +41,7 @@ Diff-drive robot. In development. Built on top of stm32-motor-controller [stm32-
 
 ## 3. Testing
 
-Unit tests for host execution (Unity): **140**.
+Unit tests for host execution (Unity): **152**.
 
 | Module | Tests | Coverage |
 |---|---|---|
@@ -51,6 +51,7 @@ Unit tests for host execution (Unity): **140**.
 | estimator m-method + t-method | 20 | Bidirectional, glitch rejection, boundary, recovery |
 | velocity controller | 13 | P/I/D, anti-windup (both directions), deadband, saturation |
 | position controller | 8 | P, deadband |
+| kinematic | 12 | forward, innverse, clamping, deadband |
 
 Run: `cd test && make test`
 

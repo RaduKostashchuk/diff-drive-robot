@@ -24,14 +24,14 @@ typedef struct
   size_t length;
 } Token;
 
-static void tokenize(Token * tokens, size_t * tokenCount, const char *raw_cmd);
-static void parse_drive_cmd(Token * tokens, size_t tokenCount, command_t * command);
-static void parse_pwm_cmd(Token * tokens, size_t tokenCount, command_t * command);
-static void parse_vel_cmd(Token * tokens, size_t tokenCount, command_t * command);
-static void parse_pos_cmd(Token * tokens, size_t tokenCount, command_t * command);
-static void parse_stop_cmd(Token * tokens, size_t tokenCount, command_t * command);
-static bool try_get_second_third_int_args(uint8_t cmd_len, Token * tokens, size_t tokenCount, int32_t * second, int32_t * third);
-static bool try_get_second_third_float_args(uint8_t cmd_len, Token * tokens, size_t token_count, float * second, float * third);
+static void tokenize(Token *tokens, size_t *tokenCount, const char *raw_cmd);
+static void parse_drive_cmd(Token *tokens, size_t tokenCount, command_t *command);
+static void parse_pwm_cmd(Token *tokens, size_t tokenCount, command_t *command);
+static void parse_vel_cmd(Token *tokens, size_t tokenCount, command_t *command);
+static void parse_pos_cmd(Token *tokens, size_t tokenCount, command_t *command);
+static void parse_stop_cmd(Token *tokens, size_t tokenCount, command_t *command);
+static bool try_get_second_third_int_args(uint8_t cmd_len, Token *tokens, size_t tokenCount, int32_t *second, int32_t *third);
+static bool try_get_second_third_float_args(uint8_t cmd_len, Token *tokens, size_t token_count, float *second, float *third);
 static bool try_get_int32(const char *arg, int32_t *number);
 static bool try_get_float(const char *arg, float *number);
 
@@ -67,7 +67,7 @@ command_t parse(const char *raw_cmd)
   return command;
 }
 
-static void tokenize(Token * tokens, size_t * token_count, const char *raw_cmd)
+static void tokenize(Token *tokens, size_t *token_count, const char *raw_cmd)
 {
 	size_t i = 0;
 	*token_count = 0;
@@ -107,7 +107,7 @@ static void tokenize(Token * tokens, size_t * token_count, const char *raw_cmd)
 		(*tokens).content[i] = '\0';
 }
 
-static void parse_drive_cmd(Token * tokens, size_t token_count, command_t * command)
+static void parse_drive_cmd(Token *tokens, size_t token_count, command_t *command)
 {
 	command->type = COMMAND_INVALID_DRIVE;
 
@@ -121,7 +121,7 @@ static void parse_drive_cmd(Token * tokens, size_t token_count, command_t * comm
 	command->type = COMMAND_DRIVE;
 }
 
-static void parse_pwm_cmd(Token * tokens, size_t token_count, command_t * command)
+static void parse_pwm_cmd(Token *tokens, size_t token_count, command_t *command)
 {
 	command->type = COMMAND_INVALID_PWM;
 
@@ -135,7 +135,7 @@ static void parse_pwm_cmd(Token * tokens, size_t token_count, command_t * comman
 	command->m_pwm = pwm;
 }
 
-static void parse_vel_cmd(Token * tokens, size_t token_count, command_t * command)
+static void parse_vel_cmd(Token *tokens, size_t token_count, command_t *command)
 {
 	command->type = COMMAND_INVALID_VEL;
 
@@ -149,7 +149,7 @@ static void parse_vel_cmd(Token * tokens, size_t token_count, command_t * comman
 	command->m_velocity = velocity;
 }
 
-static void parse_pos_cmd(Token * tokens, size_t token_count, command_t * command)
+static void parse_pos_cmd(Token *tokens, size_t token_count, command_t *command)
 {
 	command->type = COMMAND_INVALID_POS;
 
@@ -163,7 +163,7 @@ static void parse_pos_cmd(Token * tokens, size_t token_count, command_t * comman
 	command->m_position = position;
 }
 
-static void parse_stop_cmd(Token * tokens, size_t token_count, command_t * command)
+static void parse_stop_cmd(Token *tokens, size_t token_count, command_t *command)
 {
   command->type = COMMAND_INVALID_STOP;
   if (token_count > 2 || (*tokens).length != STOP_CMD_LEN)
@@ -182,7 +182,7 @@ static void parse_stop_cmd(Token * tokens, size_t token_count, command_t * comma
   }
 }
 
-static bool try_get_second_third_int_args(uint8_t cmd_len, Token * tokens, size_t token_count, int32_t * second, int32_t * third)
+static bool try_get_second_third_int_args(uint8_t cmd_len, Token *tokens, size_t token_count, int32_t *second, int32_t *third)
 {
 	if (token_count != 3 || (*tokens).length != cmd_len || (*(tokens + 2)).length == 0)
 		return false;
@@ -216,7 +216,7 @@ static bool try_get_int32(const char *arg, int32_t *number)
 	return true;
 }
 
-static bool try_get_second_third_float_args(uint8_t cmd_len, Token * tokens, size_t token_count, float * second, float * third)
+static bool try_get_second_third_float_args(uint8_t cmd_len, Token *tokens, size_t token_count, float *second, float *third)
 {
 	if (token_count != 3 || (*tokens).length != cmd_len || (*(tokens + 2)).length == 0)
 		return false;
@@ -235,16 +235,15 @@ static bool try_get_float(const char *arg, float *number)
 	char *end;
 	errno = 0;
 
-	float value = strtof(arg, &end);
+	*number = strtof(arg, &end);
 
 	if (end == arg || *end != '\0') // no numbers or trailing garbage
 		return false;
 
-    if (!isfinite(value)) // NaN or ±inf
+    if (!isfinite(*number)) // NaN or ±inf
     {
         return false;
     }
 
-	*number = (int32_t)value;
 	return true;
 }
