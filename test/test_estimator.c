@@ -5,9 +5,10 @@
 
 TEST_GROUP(Estimator);
 
+static 	estimator_t state;
+
 TEST_SETUP(Estimator)
 {
-	estimator_t state;
 	estimator_init(&state, 0);
 }
 
@@ -17,14 +18,12 @@ TEST_TEAR_DOWN(Estimator) {}
 
 TEST(Estimator, test_zero_delta)
 {
-	estimator_t state;
 	estimator_run_m(&state, 0);
 	TEST_ASSERT_EQUAL_FLOAT(0.0f, state.rpm_m);
 }
 
 TEST(Estimator, test_glitch_positive)
 {
-	estimator_t state;
 	estimator_run_m(&state, 0);
 	TEST_ASSERT_EQUAL(0.0f, state.rpm_m);
 	estimator_run_m(&state, 1000);
@@ -33,7 +32,6 @@ TEST(Estimator, test_glitch_positive)
 
 TEST(Estimator, test_glitch_negative)
 {
-	estimator_t state;
 	estimator_run_m(&state, 0);
 	TEST_ASSERT_EQUAL(0.0f, state.rpm_m);
 	estimator_run_m(&state, -1000);
@@ -42,7 +40,6 @@ TEST(Estimator, test_glitch_negative)
 
 TEST(Estimator, test_motor_stopped)
 {
-	estimator_t state;
 	estimator_run_m(&state, 10);
 	estimator_run_m(&state, 10);
 	estimator_run_m(&state, 10);
@@ -52,7 +49,6 @@ TEST(Estimator, test_motor_stopped)
 
 TEST(Estimator, test_recovery_after_glitch)
 {
-	estimator_t state;
 	estimator_run_m(&state, 1000);
 	TEST_ASSERT_EQUAL_FLOAT(0.0f, state.rpm_m);
 	estimator_run_m(&state, 1010);
@@ -61,21 +57,18 @@ TEST(Estimator, test_recovery_after_glitch)
 
 TEST(Estimator, test_60_rpm)
 {
-	estimator_t state;
 	estimator_run_m(&state, 10);
 	TEST_ASSERT_FLOAT_WITHIN(0.7f, 60.0f, state.rpm_m);
 }
 
 TEST(Estimator, test_minus_60_rpm)
 {
-	estimator_t state;
 	estimator_run_m(&state, -10);
 	TEST_ASSERT_FLOAT_WITHIN(0.7f, -60.0f, state.rpm_m);
 }
 
 TEST(Estimator, test_init)
 {
-	estimator_t state;
 	estimator_run_m(&state, 99);
 	estimator_init(&state, 0);
 	TEST_ASSERT_EQUAL_FLOAT(0.0f, state.rpm_m);
@@ -83,14 +76,12 @@ TEST(Estimator, test_init)
 
 TEST(Estimator, test_boundary_ok)
 {
-	estimator_t state;
 	estimator_run_m(&state, 46);
 	TEST_ASSERT_FLOAT_WITHIN(0.1f, 278.78f, state.rpm_m);
 }
 
 TEST(Estimator, test_boundary_exceeded)
 {
-	estimator_t state;
 	estimator_run_m(&state, 201);
 	TEST_ASSERT_EQUAL_FLOAT(0.0f, state.rpm_m);
 }
@@ -98,7 +89,6 @@ TEST(Estimator, test_boundary_exceeded)
 // T-method
 TEST(Estimator, test_normal_rpm_calculation)
 {
-	estimator_t state;
 	for (uint8_t i = 0; i < 10; i++)
 		estimator_update_t(&state, 10000, 10, 10);
 
@@ -109,7 +99,6 @@ TEST(Estimator, test_normal_rpm_calculation)
 
 TEST(Estimator, test_when_upper_bound_no_rpm_update)
 {
-	estimator_t state;
 	estimator_update_t(&state, 10000, 10, 10);
 	float initial_speed = state.rpm_t;
 	estimator_update_t(&state, UPPER_CYCLES_BOUND, 10, 10);
@@ -118,7 +107,6 @@ TEST(Estimator, test_when_upper_bound_no_rpm_update)
 
 TEST(Estimator, test_avg_moves_correctly)
 {
-	estimator_t state;
 	for (uint8_t i = 0; i < AVG_WINDOW; i++)
 		estimator_update_t(&state, 10000, 10 * i, 10 * i);
 
@@ -136,7 +124,6 @@ TEST(Estimator, test_avg_moves_correctly)
 
 TEST(Estimator, test_zero_cpu_cycles)
 {
-	estimator_t state;
 	for (uint8_t i = 0; i < AVG_WINDOW; i++)
 		estimator_update_t(&state, 10000, 10 * i, 10 * i);
 
@@ -147,7 +134,6 @@ TEST(Estimator, test_zero_cpu_cycles)
 
 TEST(Estimator, test_init_clears_rpm)
 {
-	estimator_t state;
 	for (uint8_t i = 0; i < AVG_WINDOW; i++)
 		estimator_update_t(&state, 10000, 10 * i, 10 * i);
 
@@ -157,7 +143,6 @@ TEST(Estimator, test_init_clears_rpm)
 
 TEST(Estimator, test_direction_changes_sign)
 {
-	estimator_t state;
 	for (uint8_t i = 0; i < 10; i++)
 		estimator_update_t(&state, 10000, 10 * i, 10 * i);
 
@@ -173,7 +158,6 @@ TEST(Estimator, test_direction_changes_sign)
 
 TEST(Estimator, test_avg_window_border_causes_no_spikes)
 {
-	estimator_t state;
 	float cycles_per_tick = 10000.0f;
     float expected = RPMT_T_COEF * 60.0f / cycles_per_tick;
 
@@ -186,7 +170,6 @@ TEST(Estimator, test_avg_window_border_causes_no_spikes)
 
 TEST(Estimator, test_sign_debounce)
 {
-	estimator_t state;
 	const int32_t init_pos = 100;
 	estimator_update_t(&state, 10000, init_pos, 10);
 
@@ -207,7 +190,6 @@ TEST(Estimator, test_sign_debounce)
 
 TEST(Estimator, test_timeout_resets_state)
 {
-	estimator_t state;
 	uint32_t now = 1000;
     estimator_update_t(&state, 10000, 100, now);
     estimator_try_reset_t_method(&state, now + T_METHOD_TIMEOUT_MS, 110);
@@ -216,7 +198,6 @@ TEST(Estimator, test_timeout_resets_state)
 
 TEST(Estimator, test_less_then_timeout_desnt_reset_state)
 {
-	estimator_t state;
 	uint32_t now = 1000;
     estimator_update_t(&state, 10000, 100, now);
 	float cycles_per_tick = 10000.0f;

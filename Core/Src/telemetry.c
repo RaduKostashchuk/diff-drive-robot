@@ -46,6 +46,9 @@ uint16_t telemetry_get_data(const telemetry_t * telemetry, char * telemetry_buf,
 	bool fields_added = try_copy_str(telemetry_buf, TELEMETRY_BUF_SIZE, TELEMETRY_PREFIX, &pos)
 			&& try_add_uint32_field(telemetry_buf, TELEMETRY_BUF_SIZE, now, &pos, &separator)
 			&& try_get_drives_data(telemetry, telemetry_buf, &pos)
+			&& try_add_float_field(telemetry_buf, TELEMETRY_BUF_SIZE, telemetry->odom_x, &pos, &separator)
+			&& try_add_float_field(telemetry_buf, TELEMETRY_BUF_SIZE, telemetry->odom_y, &pos, &separator)
+			&& try_add_float_field(telemetry_buf, TELEMETRY_BUF_SIZE, telemetry->odom_theta, &pos, &separator)
 			&& try_add_float_field(telemetry_buf, TELEMETRY_BUF_SIZE, telemetry->bat_voltage, &pos, NULL);
 
 	if (!fields_added || !try_finalize_string(telemetry_buf, &pos))

@@ -22,6 +22,9 @@ typedef struct
 typedef struct
 {
 	drive_t drives[MOTOR_COUNT];
+	float odom_x;
+	float odom_y;
+	float odom_theta;
 	float bat_voltage;
 } telemetry_t;
 

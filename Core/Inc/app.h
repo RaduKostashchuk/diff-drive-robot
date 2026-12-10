@@ -14,6 +14,7 @@ extern "C" {
 #include "estimator.h"
 #include "vel_controller.h"
 #include "pos_controller.h"
+#include "odometry.h"
 
 #define RX_BUF_SIZE 64 // Must be several MAX_CMD_LENGTH
 #define MAX_CMD_LENGTH 18 // "POS 1 -2147483648" plus '\0' char
@@ -51,12 +52,14 @@ typedef enum
 	COMMAND_POS,
     COMMAND_STOP,
     COMMAND_STATUS,
+	COMMAND_ODOM_RESET,
 	COMMAND_INVALID_DRIVE,
     COMMAND_INVALID_PWM,
 	COMMAND_INVALID_VEL,
 	COMMAND_INVALID_POS,
     COMMAND_INVALID_STOP,
     COMMAND_INVALID_STATUS,
+	COMMAND_INVALID_ODOM_RESET,
     COMMAND_UNKNOWN,
     COMMAND_NONE
 } command_type_t;
@@ -87,6 +90,7 @@ typedef struct
 	pos_controller_t pos_controllers[MOTOR_COUNT];
 	motor_t motors[MOTOR_COUNT];
 	enc_t encoders[MOTOR_COUNT];
+	odometry_t odometry;
 	float bat_voltage;
 } app_state_t;
 

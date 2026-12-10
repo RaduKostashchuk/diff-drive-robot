@@ -33,4 +33,4 @@ void kinematic_calc_forward(float left_wheel_rpm, float right_wheel_rpm, kinemat
 }
 #endif
 
-#endif  /* BATTERY_H */
+#endif  /* KINEMATIC_H */

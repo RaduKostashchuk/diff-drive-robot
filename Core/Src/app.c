@@ -12,6 +12,7 @@
 #include "capture_diag.h"
 #include "robot_config.h"
 #include "kinematic.h"
+#include "odometry.h"
 #include <cmsis_gcc.h>
 
 #define READER_CMD_TOO_LONG "READER ERROR: COMMAND TOO LONG\n"
@@ -26,6 +27,7 @@
 #define INVALID_POS "ERROR USAGE POS <motor_number> <position>\n"
 #define INVALID_STOP "ERROR USAGE STOP <motor_number> OR STOP\n"
 #define INVALID_STATUS "ERROR USAGE STATUS\n"
+#define INVALID_ODOM_RESET "ERROR USAGE ODOM_RESET\n"
 #define UNKNOWN "ERROR UNKNOWN COMMAND\n"
 #define APP_REPLY_PREFIX "R:"
 #define NONE "None\n"
@@ -278,6 +280,15 @@ static uint16_t app_execute_command(command_t *command, char *reply_buf)
 			size = write_reply(reply_buf, INVALID_STATUS);
 			break;
 
+		case COMMAND_ODOM_RESET:
+			odometry_reset(&state.odometry);
+			size = write_reply(reply_buf, SUCCESS);
+			break;
+
+		case COMMAND_INVALID_ODOM_RESET:
+			size = write_reply(reply_buf, INVALID_ODOM_RESET);
+			break;
+
 		case COMMAND_UNKNOWN:
 			size = write_reply(reply_buf, UNKNOWN);
 			break;
@@ -345,6 +356,8 @@ void app_init(const motor_t * left_motor, const motor_t * right_motor, const enc
 		vel_controller_init(&state.vel_controllers[i]);
 		pos_controller_init(&state.pos_controllers[i]);
 	}
+
+	odometry_init(&state.odometry, encoder_get_position(&state.encoders[MOTOR_LEFT]), encoder_get_position(&state.encoders[MOTOR_RIGHT]));
 }
 
 void app_do_control_action(void) // ISR context
@@ -386,7 +399,12 @@ void app_try_reset_t_method(motor_id_t motor_id, uint32_t now) // ISR context
 uint16_t app_get_telemetry(char *telemetry_buf, uint32_t now)
 {
 	__disable_irq();
-	telemetry_t telemetry = { .bat_voltage = state.bat_voltage };
+	telemetry_t telemetry = {
+			.odom_x = state.odometry.x,
+			.odom_y = state.odometry.y,
+			.odom_theta = state.odometry.theta,
+			.bat_voltage = state.bat_voltage
+	};
 	for (uint8_t i = 0; i < MOTOR_COUNT; i++)
 	{
 		telemetry.drives[i].target_rpm = state.vel_controllers[i].target_rpm;
@@ -424,6 +442,6 @@ void app_calc_v_bat(const battery_t *b)
 
 void app_calc_odometry()
 {
-
+	odometry_update(&state.odometry, encoder_get_position(&state.encoders[MOTOR_LEFT]),  encoder_get_position(&state.encoders[MOTOR_RIGHT]));
 }
 

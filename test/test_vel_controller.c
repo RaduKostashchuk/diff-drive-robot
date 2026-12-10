@@ -6,9 +6,10 @@
 
 TEST_GROUP(VelController);
 
+static 	vel_controller_t state;
+
 TEST_SETUP(VelController)
 {
-	vel_controller_t state;
 	vel_controller_init(&state);
 }
 
@@ -16,14 +17,12 @@ TEST_TEAR_DOWN(VelController) {}
 
 TEST(VelController, test_target_zero)
 {
-	vel_controller_t state;
 	state.target_rpm = 0.0f;
 	TEST_ASSERT_EQUAL_INT16(0, vel_controller_calc_control_value(&state));
 }
 
 TEST(VelController, test_target_zero_reset_values)
 {
-	vel_controller_t state;
 	state.target_rpm = 20.0f;
 	state.current_rpm = 5.0f;
 	vel_controller_calc_control_value(&state);
@@ -38,7 +37,6 @@ TEST(VelController, test_target_zero_reset_values)
 
 TEST(VelController, test_proportional_positive)
 {
-	vel_controller_t state;
 	state.target_rpm = 20.0f;
 	state.current_rpm = 0.0f;
 
@@ -51,7 +49,6 @@ TEST(VelController, test_proportional_positive)
 
 TEST(VelController, test_proportional_negative)
 {
-	vel_controller_t state;
 	state.target_rpm = -20.0f;
 	state.current_rpm = 0.0f;
 
@@ -64,21 +61,18 @@ TEST(VelController, test_proportional_negative)
 
 TEST(VelController, test_saturation_positive)
 {
-	vel_controller_t state;
 	state.target_rpm = MAX_RPM;
 	TEST_ASSERT_EQUAL_INT16(MAX_PWM, vel_controller_calc_control_value(&state));
 }
 
 TEST(VelController, test_saturation_negative)
 {
-	vel_controller_t state;
 	state.target_rpm = MIN_RPM;
 	TEST_ASSERT_EQUAL_INT16(MIN_PWM, vel_controller_calc_control_value(&state));
 }
 
 TEST(VelController, test_i_anti_windup_after_accumulation)
 {
-	vel_controller_t state;
 	state.target_rpm = 20.0f;
 	state.current_rpm = 5.0f;
 	vel_controller_calc_control_value(&state);
@@ -103,7 +97,6 @@ TEST(VelController, test_i_anti_windup_after_accumulation)
 
 TEST(VelController, test_i_deadband)
 {
-	vel_controller_t state;
 	state.target_rpm = 80.0f;
 	state.current_rpm = 79.0f;
 	vel_controller_calc_control_value(&state);
@@ -122,7 +115,6 @@ TEST(VelController, test_i_deadband)
 
 TEST(VelController, test_steady_state_with_accumulated_i)
 {
-	vel_controller_t state;
 	state.target_rpm = 80.0f;
 	state.current_rpm = 50.0f;
 
@@ -137,7 +129,6 @@ TEST(VelController, test_steady_state_with_accumulated_i)
 
 TEST(VelController, test_i_normal_accumulation)
 {
-	vel_controller_t state;
 	state.target_rpm = 80.0f;
 	state.current_rpm = 70.0f;
 
@@ -153,7 +144,6 @@ TEST(VelController, test_i_normal_accumulation)
 
 TEST(VelController, test_i_normal_negative_accumulation)
 {
-	vel_controller_t state;
 	state.target_rpm = -80.0f;
 	state.current_rpm = -70.0f;
 
@@ -169,14 +159,12 @@ TEST(VelController, test_i_normal_negative_accumulation)
 
 TEST(VelController, test_floor_positive)
 {
-	vel_controller_t state;
 	state.target_rpm = MIN_MOTOR_RPM;
 	TEST_ASSERT_EQUAL_FLOAT(MIN_MOTOR_PWM, vel_controller_calc_control_value(&state));
 }
 
 TEST(VelController, test_floor_negative)
 {
-	vel_controller_t state;
 	state.target_rpm = -MIN_MOTOR_RPM;
 	TEST_ASSERT_EQUAL_FLOAT(-MIN_MOTOR_PWM, vel_controller_calc_control_value(&state));
 }

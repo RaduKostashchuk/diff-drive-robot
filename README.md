@@ -4,7 +4,31 @@ Diff-drive robot. In development. Built on top of stm32-motor-controller [stm32-
 
 ---
 
-## 2. Hardware
+## 2. Architecture
+
+**Layers:**
+
+Application functions spreaded across several layers.
+Main application layer is responsible for^
+- UART communication with PC for commands and telemetry exchange
+- Other layers orchestration
+
+Other application layers are independent (no mutual dependencies) from each other and HAL.
+
+![Application architecture](docs/app_arch.png)
+
+**Key points:**
+- **TIM encoder mode** - 2х quadrature encoder mode
+- **UART reader FSM** — Idle / Reading / Discarding - for supporting command batching and symbol by symbol command transmission
+- **Hardware PID timer** — controller module runs at 100 Hz in ISR context
+- **UART DMA RX TX** - CPU offload
+
+Master timers TIM2/5 (2x encoder) generate TRGO on each A-edge. Slave TIM3/4 timers reset on TRGO and capture the previous counter value in CCR1. 
+The captured value is the time between consecutive encoder edges. Sliding average over 22 edges (one full quadrature cycle) cancels disc eccentricity harmonics, giving residual ±0.3% RPM. 
+
+---
+
+## 3. Hardware
 | Unit | Model | Purpose |
 |---|---|---|
 | MCU | NUCLEO-G474RE | Control |
@@ -39,9 +63,115 @@ Diff-drive robot. In development. Built on top of stm32-motor-controller [stm32-
 
 ---
 
-## 3. Testing
+## 4. Kinematics & Odometry
 
-Unit tests for host execution (Unity): **152**.
+### Coordinate convention (ROS REP-103)
+- `x` — forward (direction at boot), `y` — left, `θ` — CCW from `x`
+- `θ` normalized to `[-π, π]`
+- Origin = robot pose at `odometry_init()`. Relative, not world frame.
+- Units: `x, y` — meters, `θ` — radians
+
+### DRIVE command
+
+DRIVE <v_mps> <omega_rad_s>
+
+Translates a robot-level velocity into per-motor RPM targets. Both motors switch to `VEL` mode (FF + PID still active — no bypass).
+
+**Inverse kinematics:**
+```
+v_r = v + ω·L/2
+v_l = v − ω·L/2
+rpm = 60·v / (2π·R)
+```
+
+**Clamp (|rpm| > MAX_WHEEL_RPM):** both wheels scaled by the same coefficient `k = MAX / max(|rpm_l|, |rpm_r|)`. Arc (ratio `rpm_r/rpm_l`) is preserved, robot moves slower than requested → ACK `OK CLAMPED`.
+
+**Deadband (0 < |rpm| < MIN_WHEEL_RPM):** wheel snapped to 0 → ACK `OK DEADBAND`. Arc is **not** preserved (robot pivots around the stalled wheel). Trade-off, see Limitations.
+
+**ACK:** `OK` / `OK CLAMPED` / `OK DEADBAND` / `OK CLAMPED DEADBAND`.
+
+### Odometry
+Consumes **encoder positions** (`dpos`), not velocity — position is a clean integrator, velocity carries estimation noise.
+
+Called from main loop at 100 Hz (flag from TIM6 ISR, **not** in ISR — no float in interrupt context).
+
+**Per tick:**
+```
+Δs_l = dpos_l · (2πR / TICKS_PER_REV)
+Δs_r = dpos_r · (2πR / TICKS_PER_REV)
+Δs = (Δs_r + Δs_l) / 2
+Δθ = (Δs_r − Δs_l) / L
+θ_mid = θ + Δθ/2
+x += Δs · cos(θ_mid)
+y += Δs · sin(θ_mid)
+θ = normalize(θ + Δθ) // wrap to [-π, π]
+```
+
+Chord approximation (no `sinc`). Error at 100 Hz / Δθ≈0.01 rad is ~4·10⁻⁶ — negligible.
+
+**`ODOM_RESET`:** zeroes `{x, y, θ}`, does **not** touch encoder counters (`pos_l/pos_r`). Sets current position as new origin.
+
+### Telemetry
+```
+T:<ts>,<motor1 block>,<motor2 block>,<x>,<y>,<θ>,<vbat>
+```
+### `robot_config.h`
+```
+WHEEL_BASE 0.2f
+WHEEL_R 0.0335f
+MAX_WHEEL_RPM 90.0f
+MIN_WHEEL_RPM 10.0f
+```
+---
+
+## 5. Results
+
+Verified on hardware with wheels off the ground (motors fixed, no chassis yet). Both tests use closed-loop `VEL` mode (FF + PI), `DRIVE` command over serial.
+
+### Straight line — `DRIVE 0.2 0`
+```
+Target: v = 0.2 m/s, ω = 0
+Targets: L = +57.0 RPM, R = +57.0 RPM (ACK: OK)
+```
+| Metric | Value | Expected |
+|---|---|---|
+| Tracking (both wheels) | 56–57 RPM | 57 RPM |
+| x over 0.65 s | 0.00 → 0.12 m | ~0.13 m (ramp-up) |
+| y drift | ≈ 0 | 0 |
+| θ drift | +0.01 rad (~0.6°) | 0 |
+| Δpos_l / Δpos_r | 545 / 554 ticks | equal |
+
+`Δpos` mismatch (~1.65%) is the source of θ drift — motors are not identical. Over 10 s of straight driving, extrapolates to ~8.6°. Fixed by BNO085 yaw fusion at Stage 6 (IMU).
+
+### Spin in place — `DRIVE 0 0.5`
+```
+Target: v = 0, ω = 0.5 rad/s
+Targets: L = −14.25 RPM, R = +14.25 RPM (ACK: OK)
+```
+| Metric | Value | Expected |
+|---|---|---|
+| x, y | 0.00 / 0.00 | 0 (no false drift) |
+| θ rate | 0.489 rad/s | 0.5 rad/s (−2%) |
+| θ wrap | +3.14 → −3.14 → −2.86 | continuous, no jump |
+| Tracking settle time | ~250 ms | — |
+
+θ normalization confirmed: crossing `+π` wraps to `−π` without discontinuity. Right wheel spins up faster than left in the first ~250 ms (physical asymmetry); θ rate is slightly high during that transient.
+
+### Summary
+| Check | Status |
+|---|---|
+| Inverse kinematics (`DRIVE`) | ✅ |
+| Clamp preserves arc (`OK CLAMPED`) | ✅ tested at parser level |
+| Deadband (`OK DEADBAND`) | ✅ tested at parser level |
+| Odometry straight / spin | ✅ |
+| θ normalization | ✅ |
+| `ODOM_RESET` | ✅ |
+
+---
+
+## 6. Testing
+
+Unit tests for host execution (Unity): **161**.
 
 | Module | Tests | Coverage |
 |---|---|---|
@@ -51,10 +181,15 @@ Unit tests for host execution (Unity): **152**.
 | estimator m-method + t-method | 20 | Bidirectional, glitch rejection, boundary, recovery |
 | velocity controller | 13 | P/I/D, anti-windup (both directions), deadband, saturation |
 | position controller | 8 | P, deadband |
-| kinematic | 12 | forward, innverse, clamping, deadband |
+| kinematic | 12 | forward, inverse, clamping, deadband |
+| odometry | 12 | forward, backward, spinning, theta normalizing, arc |
 
 Run: `cd test && make test`
 
-## 4. Limitations
+---
+
+## 7. Limitations
 
 Deadband (MIN_WHEEL_RPM) exists due to static friction. If wheel target rpm falls below, it get clamped to 0, so trajectory doesnt stay the same - robot starts spin over one stale wheel. It is reasonable trade-off, because teleop smoothness more significant then trajectory correctness at low speed.
+
+When calculated motor speed exceeds MAX_WHEEL_RPM both wheels scaled by same coefficient to preserve trajectory.

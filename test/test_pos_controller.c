@@ -5,9 +5,9 @@
 
 TEST_GROUP(PosController);
 
+static 	pos_controller_t state;
 TEST_SETUP(PosController)
 {
-	pos_controller_t state;
 	pos_controller_init(&state);
 }
 
@@ -15,7 +15,6 @@ TEST_TEAR_DOWN(PosController) {}
 
 TEST(PosController, test_init_clears_target)
 {
-	pos_controller_t state;
 	state.target_pos = 1000;
 	state.current_pos = 100;
 
@@ -28,7 +27,6 @@ TEST(PosController, test_init_clears_target)
 
 TEST(PosController, test_set_target_pos)
 {
-	pos_controller_t state;
 	state.target_pos = 1000;
 	state.current_pos = 0;
 
@@ -38,7 +36,6 @@ TEST(PosController, test_set_target_pos)
 
 TEST(PosController, test_deadband_no_output)
 {
-	pos_controller_t state;
 	state.target_pos = 1000;
 	state.current_pos = 1000 - POS_DEADBAND + 1;
 	TEST_ASSERT_EQUAL_FLOAT(0, pos_controller_calc_control_value(&state));
@@ -46,7 +43,6 @@ TEST(PosController, test_deadband_no_output)
 
 TEST(PosController, test_proportional_positive)
 {
-	pos_controller_t state;
 	state.target_pos = 1000;
 	state.current_pos = 900;
 	float expected = POS_KP * 100;
@@ -55,7 +51,6 @@ TEST(PosController, test_proportional_positive)
 
 TEST(PosController, test_proportional_negative)
 {
-	pos_controller_t state;
 	state.target_pos = 1000;
 	state.current_pos = 1100;
 	float expected = -POS_KP * 100;
@@ -64,7 +59,6 @@ TEST(PosController, test_proportional_negative)
 
 TEST(PosController, test_clamp_positive)
 {
-	pos_controller_t state;
 	state.target_pos = 100000;
 	state.current_pos = 0;
 	TEST_ASSERT_EQUAL_INT32(POS_CONTROL_MAX_RPM, pos_controller_calc_control_value(&state));
@@ -72,7 +66,6 @@ TEST(PosController, test_clamp_positive)
 
 TEST(PosController, test_clamp_negative)
 {
-	pos_controller_t state;
 	state.target_pos = 0;
 	state.current_pos = 100000;
 	TEST_ASSERT_EQUAL_INT32(POS_CONTROL_MIN_RPM, pos_controller_calc_control_value(&state));
@@ -80,7 +73,6 @@ TEST(PosController, test_clamp_negative)
 
 TEST(PosController, test_direction_reverse)
 {
-	pos_controller_t state;
 	state.target_pos = 100;
 	state.current_pos = 0;
 	pos_controller_calc_control_value(&state);

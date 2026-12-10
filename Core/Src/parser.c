@@ -5,18 +5,20 @@
 #include "app.h"
 #include <errno.h>
 #define MAX_CMD_PARTS 3
-#define DRIVE_CMD "DRIVE"
-#define DRIVE_CMD_LEN (sizeof(DRIVE_CMD) - 1)
-#define PWM_CMD "PWM"
-#define PWM_CMD_LEN (sizeof(PWM_CMD) - 1)
-#define VEL_CMD "VEL"
-#define VEL_CMD_LEN (sizeof(VEL_CMD) - 1)
-#define POS_CMD "POS"
-#define POS_CMD_LEN (sizeof(POS_CMD) - 1)
-#define STOP_CMD "STOP"
-#define STOP_CMD_LEN (sizeof(STOP_CMD) - 1)
-#define STATUS_CMD "STATUS"
-#define STATUS_CMD_LEN (sizeof(STATUS_CMD) - 1)
+#define DRIVE "DRIVE"
+#define DRIVE_LEN (sizeof(DRIVE) - 1)
+#define PWM "PWM"
+#define PWM_LEN (sizeof(PWM) - 1)
+#define VEL "VEL"
+#define VEL_LEN (sizeof(VEL) - 1)
+#define POS "POS"
+#define POS_LEN (sizeof(POS) - 1)
+#define STOP "STOP"
+#define STOP_LEN (sizeof(STOP) - 1)
+#define STATUS "STATUS"
+#define STATUS_LEN (sizeof(STATUS) - 1)
+#define ODOM_RESET "ODOM_RESET"
+#define ODOM_RESET_LEN (sizeof(ODOM_RESET) - 1)
 
 typedef struct
 {
@@ -51,18 +53,20 @@ command_t parse(const char *raw_cmd)
 		.r_ang_speed = 0.0f,
   };
 
-  if (strcmp((const char *)tokens[0].content, DRIVE_CMD) == 0)
+  if (strcmp((const char *)tokens[0].content, DRIVE) == 0)
 	parse_drive_cmd(tokens, token_count, &command);
-  if (strcmp((const char *)tokens[0].content, PWM_CMD) == 0)
+  if (strcmp((const char *)tokens[0].content, PWM) == 0)
 	parse_pwm_cmd(tokens, token_count, &command);
-  else if (strcmp((const char *)tokens[0].content, VEL_CMD) == 0)
+  else if (strcmp((const char *)tokens[0].content, VEL) == 0)
 	parse_vel_cmd(tokens, token_count, &command);
-  else if (strcmp((const char *)tokens[0].content, POS_CMD) == 0)
+  else if (strcmp((const char *)tokens[0].content, POS) == 0)
 	parse_pos_cmd(tokens, token_count, &command);
-  else if (strcmp((const char *)tokens[0].content, STOP_CMD) == 0)
+  else if (strcmp((const char *)tokens[0].content, STOP) == 0)
 	parse_stop_cmd(tokens, token_count, &command);
-  else if (strcmp((const char *)tokens[0].content, STATUS_CMD) == 0)
-	command.type = token_count == 1 && tokens[0].length == STATUS_CMD_LEN ? COMMAND_STATUS : COMMAND_INVALID_STATUS;
+  else if (strcmp((const char *)tokens[0].content, STATUS) == 0)
+	command.type = token_count == 1 && tokens[0].length == STATUS_LEN ? COMMAND_STATUS : COMMAND_INVALID_STATUS;
+  else if (strcmp((const char *)tokens[0].content, ODOM_RESET) == 0)
+	command.type = token_count == 1 && tokens[0].length == ODOM_RESET_LEN ? COMMAND_ODOM_RESET : COMMAND_INVALID_ODOM_RESET;
 
   return command;
 }
@@ -113,7 +117,7 @@ static void parse_drive_cmd(Token *tokens, size_t token_count, command_t *comman
 
 	float line_speed = 0;
 	float ang_speed = 0;
-	if (!try_get_second_third_float_args(DRIVE_CMD_LEN, tokens, token_count, &line_speed, &ang_speed))
+	if (!try_get_second_third_float_args(DRIVE_LEN, tokens, token_count, &line_speed, &ang_speed))
 		return;
 
 	command->r_line_speed = line_speed;
@@ -127,7 +131,7 @@ static void parse_pwm_cmd(Token *tokens, size_t token_count, command_t *command)
 
 	int32_t motor_number = 0;
 	int32_t pwm = 0;
-	if (!try_get_second_third_int_args(PWM_CMD_LEN, tokens, token_count, &motor_number, &pwm))
+	if (!try_get_second_third_int_args(PWM_LEN, tokens, token_count, &motor_number, &pwm))
 		return;
 
 	command->m_number = motor_number;
@@ -141,7 +145,7 @@ static void parse_vel_cmd(Token *tokens, size_t token_count, command_t *command)
 
 	int32_t motor_number = 0;
 	int32_t velocity = 0;
-	if (!try_get_second_third_int_args(VEL_CMD_LEN, tokens, token_count, &motor_number, &velocity))
+	if (!try_get_second_third_int_args(VEL_LEN, tokens, token_count, &motor_number, &velocity))
 		return;
 
 	command->m_number = motor_number;
@@ -155,7 +159,7 @@ static void parse_pos_cmd(Token *tokens, size_t token_count, command_t *command)
 
 	int32_t motor_number = 0;
 	int32_t position = 0;
-	if (!try_get_second_third_int_args(POS_CMD_LEN, tokens, token_count, &motor_number, &position))
+	if (!try_get_second_third_int_args(POS_LEN, tokens, token_count, &motor_number, &position))
 		return;
 
 	command->m_number = motor_number;
@@ -166,7 +170,7 @@ static void parse_pos_cmd(Token *tokens, size_t token_count, command_t *command)
 static void parse_stop_cmd(Token *tokens, size_t token_count, command_t *command)
 {
   command->type = COMMAND_INVALID_STOP;
-  if (token_count > 2 || (*tokens).length != STOP_CMD_LEN)
+  if (token_count > 2 || (*tokens).length != STOP_LEN)
 	return;
 
   Token * secondArg = tokens + 1;
